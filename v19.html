@@ -1,0 +1,1607 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Order Tracker</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400;0,9..40,500;0,9..40,600;0,9..40,700;0,9..40,800&family=DM+Mono:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+
+:root,[data-theme="light"]{
+  --bg:#f6f7f9;--surface:#fff;--surface2:#f0f1f4;--surface3:#e8eaef;
+  --border:#e2e4ea;--border2:#c8cad4;
+  --text:#0f1117;--text2:#5c5f6e;--text3:#9ba0b0;
+  --primary:#0f1117;--primary-fg:#fff;
+  --danger:#e03131;--success:#2f9e44;--warning:#e67700;--info:#1971c2;
+  --archive:#7c3aed;
+  --r:8px;--rl:12px;--rxl:16px;
+  --sh:0 1px 3px rgba(0,0,0,.07),0 1px 2px rgba(0,0,0,.04);
+  --sh-md:0 4px 12px rgba(0,0,0,.08),0 2px 4px rgba(0,0,0,.04);
+  --sh-lg:0 16px 40px rgba(0,0,0,.12),0 4px 10px rgba(0,0,0,.06);
+  --font:'DM Sans',system-ui,sans-serif;--mono:'DM Mono',monospace;
+}
+[data-theme="dark"]{
+  --bg:#1a1a1a;--surface:#242424;--surface2:#2d2d2d;--surface3:#363636;
+  --border:#3a3a3a;--border2:#505050;
+  --text:#ececec;--text2:#b4b4b4;--text3:#777777;
+  --primary:#ececec;--primary-fg:#1a1a1a;
+  --danger:#f47373;--success:#4ade80;--warning:#fbbf24;--info:#60a5fa;
+  --archive:#a78bfa;
+  --sh:0 1px 3px rgba(0,0,0,.4),0 1px 2px rgba(0,0,0,.3);
+  --sh-md:0 4px 12px rgba(0,0,0,.5),0 2px 4px rgba(0,0,0,.3);
+  --sh-lg:0 16px 40px rgba(0,0,0,.6),0 4px 10px rgba(0,0,0,.4);
+}
+/* TEXT SELECTION - BRIGHT GREEN + WHITE TEXT */
+::selection {
+  background: #22c55e; /* bright green */
+  color: #ffffff;
+}
+
+/* Firefox */
+::-moz-selection {
+  background: #22c55e;
+  color: #ffffff;
+}
+
+/* DARK MODE (slightly brighter for contrast) */
+[data-theme="dark"] ::selection {
+  background: #4ade80;
+  color: #ffffff;
+}
+
+[data-theme="dark"] ::-moz-selection {
+  background: #4ade80;
+  color: #ffffff;
+}
+body{font-family:var(--font);background:var(--bg);color:var(--text);min-height:100vh;font-size:14px;line-height:1.5;transition:background .2s,color .2s}
+
+.layout{display:flex;min-height:100vh}
+
+.sidebar{
+  width:220px;flex-shrink:0;background:var(--surface);
+  border-right:1px solid var(--border);display:flex;flex-direction:column;
+  position:sticky;top:0;height:100vh;overflow:hidden;
+  transition:width .25s cubic-bezier(.4,0,.2,1),background .2s,border-color .2s;
+}
+.sidebar.collapsed{width:52px}
+
+.sidebar-logo{
+  padding:0 10px;height:52px;display:flex;align-items:center;gap:10px;
+  border-bottom:1px solid var(--border);flex-shrink:0;
+  transition:border-color .2s;
+}
+.sidebar.collapsed .sidebar-logo{padding:0;gap:0;justify-content:center;}
+
+.logo-img{
+  width:30px;height:30px;flex-shrink:0;display:flex;align-items:center;
+  justify-content:center;border-radius:8px;background:transparent;
+  transition:opacity .15s,max-width .25s cubic-bezier(.4,0,.2,1),margin .25s;
+  overflow:hidden;max-width:30px;
+}
+.sidebar.collapsed .logo-img{max-width:0;opacity:0;pointer-events:none;margin:0}
+.logo-img img{width:100%;height:100%;object-fit:contain;display:block;border-radius:8px}
+.logo-img-fallback{width:100%;height:100%;display:flex;align-items:center;justify-content:center}
+
+.logo-text-wrap{
+  flex:1;min-width:0;overflow:hidden;
+  transition:opacity .15s,max-width .25s cubic-bezier(.4,0,.2,1);
+  max-width:120px;
+}
+.sidebar.collapsed .logo-text-wrap{max-width:0;opacity:0;pointer-events:none}
+.logo-text{font-size:14px;font-weight:800;letter-spacing:-.02em;white-space:nowrap}
+.logo-sub{font-size:10px;color:var(--text3);font-weight:500;letter-spacing:.04em;text-transform:uppercase}
+
+#collapse-btn{
+  width:28px;height:28px;flex-shrink:0;display:flex;align-items:center;justify-content:center;
+  border:1px solid var(--border);border-radius:var(--r);background:var(--surface);
+  color:var(--text2);cursor:pointer;transition:background .15s,color .15s,border-color .15s,transform .2s;
+  position:relative;
+}
+#collapse-btn:hover{background:var(--surface2);color:var(--text);border-color:var(--border2)}
+#collapse-btn svg{width:14px;height:14px;transition:transform .25s cubic-bezier(.4,0,.2,1);flex-shrink:0}
+.sidebar.collapsed #collapse-btn svg{transform:rotate(180deg)}
+
+.sidebar.collapsed #collapse-btn{position:relative}
+.sidebar.collapsed #collapse-btn:hover::after{
+  content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;
+  transform:translateY(-50%);background:var(--text);color:var(--primary-fg);
+  font-size:12px;font-weight:500;padding:5px 10px;border-radius:var(--r);
+  white-space:nowrap;z-index:200;box-shadow:var(--sh-md);pointer-events:none;
+}
+.sidebar.collapsed #collapse-btn:hover::before{
+  content:'';position:absolute;left:calc(100% + 4px);top:50%;
+  transform:translateY(-50%);border:5px solid transparent;
+  border-right-color:var(--text);z-index:200;pointer-events:none;
+}
+
+.sb-item{
+  display:flex;align-items:center;gap:9px;
+  padding:8px 10px;border-radius:var(--r);
+  font-size:13px;font-weight:500;color:var(--text2);
+  cursor:pointer;transition:background .15s,color .15s;
+  border:none;background:none;width:100%;text-align:left;
+  white-space:nowrap;overflow:hidden;min-height:36px;flex-shrink:0;
+}
+.sb-item:hover{background:var(--surface2);color:var(--text)}
+.sb-item.active{background:var(--primary);color:var(--primary-fg)}
+.sb-item svg{width:15px;height:15px;flex-shrink:0}
+.sb-label{flex:1}
+.sb-badge{
+  font-size:10px;font-weight:700;background:rgba(128,128,128,.15);
+  border-radius:99px;padding:1px 7px;color:var(--text2);flex-shrink:0;
+}
+.sb-item.active .sb-badge{background:rgba(255,255,255,.2);color:var(--primary-fg)}
+[data-theme="dark"] .sb-item.active .sb-badge{background:rgba(0,0,0,.25)}
+
+.sidebar.collapsed .sb-item{justify-content:center;padding:8px 0}
+.sidebar.collapsed .sb-label,
+.sidebar.collapsed .sb-badge{display:none}
+
+.sidebar.collapsed .sb-item{position:relative}
+.sidebar.collapsed .sb-item:hover::after{
+  content:attr(data-tip);position:absolute;left:calc(100% + 10px);top:50%;
+  transform:translateY(-50%);background:var(--text);color:var(--primary-fg);
+  font-size:12px;font-weight:500;padding:5px 10px;border-radius:var(--r);
+  white-space:nowrap;z-index:200;box-shadow:var(--sh-md);pointer-events:none;
+}
+.sidebar.collapsed .sb-item:hover::before{
+  content:'';position:absolute;left:calc(100% + 4px);top:50%;
+  transform:translateY(-50%);border:5px solid transparent;
+  border-right-color:var(--text);z-index:200;pointer-events:none;
+}
+
+.sidebar-nav{padding:6px 6px 2px;flex-shrink:0;display:flex;flex-direction:column;gap:2px;}
+.nav-section{display:flex;flex-direction:column;gap:1px}
+.nav-lbl{
+  font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;
+  letter-spacing:.06em;padding:8px 10px 3px;white-space:nowrap;flex-shrink:0;
+}
+.sidebar.collapsed .nav-lbl{display:none}
+.nav-divider{height:1px;background:var(--border);margin:4px 6px;flex-shrink:0}
+
+.recent-panel{
+  border-top:1px solid var(--border);
+  display:flex;flex-direction:column;
+  flex:1;min-height:0;
+  transition:border-color .2s;
+}
+.sidebar.collapsed .recent-panel{display:none}
+.rp-hdr{padding:9px 12px 4px;font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.06em;flex-shrink:0}
+.rp-list{
+  padding:0 6px 6px;overflow-y:auto;flex:1;
+  scrollbar-width:thin;scrollbar-color:var(--border2) transparent;
+}
+.rp-list::-webkit-scrollbar{width:4px}
+.rp-list::-webkit-scrollbar-track{background:transparent}
+.rp-list::-webkit-scrollbar-thumb{background:var(--border2);border-radius:99px}
+.rp-item{
+  display:flex;align-items:center;gap:8px;padding:5px 6px;border-radius:var(--r);
+  cursor:pointer;transition:background .12s;
+}
+.rp-item:hover{background:var(--surface2)}
+.rp-dot{width:7px;height:7px;border-radius:50%;flex-shrink:0}
+.rp-info{flex:1;min-width:0}
+.rp-sup{font-size:12px;font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rp-date{font-size:10px;color:var(--text3)}
+.rp-empty{padding:6px 8px 8px;font-size:11px;color:var(--text3);text-align:center}
+
+.sidebar-footer{padding:6px 6px;border-top:1px solid var(--border);flex-shrink:0;transition:border-color .2s}
+
+#theme-btn{transition:background .15s,color .15s;}
+#theme-btn:hover{background:var(--surface2);color:var(--text)}
+#theme-icon-wrap{
+  display:flex;align-items:center;justify-content:center;
+  width:22px;height:22px;flex-shrink:0;position:relative;
+  transition:transform .5s cubic-bezier(.34,1.56,.64,1);
+}
+#theme-btn:hover #theme-icon-wrap{transform:rotate(30deg) scale(1.1)}
+[data-theme="dark"] #theme-btn:hover #theme-icon-wrap{transform:rotate(-20deg) scale(1.1)}
+#theme-icon{width:15px;height:15px;display:block;transition:opacity .2s}
+
+.sidebar.collapsed #theme-btn{justify-content:center;padding:8px 0;position:relative}
+
+.content{flex:1;overflow:auto;display:flex;flex-direction:column;min-width:0}
+.page{display:none;flex:1;flex-direction:column}
+.page.active{display:flex}
+
+.page-header{background:var(--surface);border-bottom:1px solid var(--border);padding:2.5px 26px;display:flex;align-items:center;justify-content:space-between;position:sticky;top:0;z-index:10;transition:background .2s,border-color .2s}
+.ph-title{font-size:18px;font-weight:800;letter-spacing:-.02em}
+.ph-sub{font-size:12px;color:var(--text3);margin-top:1px}
+.hdr-actions{display:flex;gap:8px;align-items:center}
+.pb{padding:22px 26px;flex:1}
+
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:var(--r);font-family:var(--font);font-size:13px;font-weight:500;cursor:pointer;border:1px solid transparent;transition:background .15s,border-color .15s,transform .1s;white-space:nowrap;outline:none}
+.btn:active{transform:scale(.97)}
+.btn svg{width:14px;height:14px}
+.btn-primary{background:var(--primary);color:var(--primary-fg)}
+.btn-primary:hover{background:var(--text)}
+[data-theme="dark"] .btn-primary:hover{background:var(--text2)}
+.btn-secondary{background:var(--surface);color:var(--text);border-color:var(--border)}
+.btn-secondary:hover{background:var(--surface2)}
+.btn-danger{background:var(--danger);color:#fff}
+.btn-danger:hover{opacity:.9}
+.btn-ghost{background:transparent;color:var(--text2);border-color:transparent;padding:6px 8px}
+.btn-ghost:hover{background:var(--surface2);color:var(--text)}
+.btn-archive{background:transparent;color:var(--archive);border-color:transparent;padding:6px 8px}
+.btn-archive:hover{background:rgba(124,58,237,.1)}
+
+.bulk-bar{
+  display:none;align-items:center;gap:10px;
+  background:var(--surface);border:1px solid var(--border);color:var(--text);
+  padding:9px 14px;border-radius:var(--r);margin-bottom:10px;font-size:13px;font-weight:600;
+  box-shadow:var(--sh);animation:barIn .18s ease;
+}
+.bulk-bar.show{display:flex}
+@keyframes barIn{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:translateY(0)}}
+.bulk-bar .bb-count{flex:1;font-size:13px}
+.bulk-bar .bb-count span{font-size:15px;font-weight:800}
+.bb-btn{
+  display:inline-flex;align-items:center;gap:5px;padding:5px 11px;
+  border-radius:6px;font-family:var(--font);font-size:12px;font-weight:600;
+  cursor:pointer;border:none;transition:background .15s,transform .1s;
+}
+.bb-btn:active{transform:scale(.96)}
+.bb-btn svg{width:13px;height:13px}
+.bb-arch{background:rgba(167,139,250,.25);color:#c4b5fd}
+.bb-arch:hover{background:rgba(167,139,250,.4)}
+.bb-del{background:rgba(244,115,115,.25);color:#fca5a5}
+.bb-del:hover{background:rgba(244,115,115,.4)}
+.bb-cancel{background:var(--surface2);color:var(--text2);}
+.bb-cancel:hover{background:var(--surface3);color:var(--text);}
+[data-theme="light"] .bb-arch{background:rgba(124,58,237,.15);color:#5b21b6}
+[data-theme="light"] .bb-arch:hover{background:rgba(124,58,237,.25)}
+[data-theme="light"] .bb-del{background:rgba(224,49,49,.12);color:#991b1b}
+[data-theme="light"] .bb-del:hover{background:rgba(224,49,49,.22)}
+
+.bulk-bar.arch-mode{background:var(--surface);border:1px solid var(--border);color:var(--text)}
+.bulk-bar.arch-mode .bb-cancel{background:var(--surface2);color:var(--text2)}
+.bulk-bar.arch-mode .bb-cancel:hover{background:var(--surface3);color:var(--text)}
+
+.cb-cell{width:36px;padding:11px 8px 11px 14px!important}
+.cb-cell-hdr{width:36px;padding:10px 8px 10px 14px!important}
+input[type=checkbox]{width:15px;height:15px;cursor:pointer;accent-color:var(--primary);border-radius:4px;flex-shrink:0;}
+tbody tr.selected{background:rgba(15,17,23,.06)!important}
+[data-theme="dark"] tbody tr.selected{background:rgba(236,236,236,.07)!important}
+
+.stats-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-bottom:20px}
+.stat-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:16px 18px;box-shadow:var(--sh);transition:background .2s,border-color .2s}
+.sc-top{display:flex;align-items:center;justify-content:space-between;margin-bottom:10px}
+.sc-label{font-size:11px;color:var(--text2);font-weight:600;text-transform:uppercase;letter-spacing:.04em}
+.sc-icon{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center}
+.sci-gray{background:var(--surface2);color:var(--text2)}
+.sci-green{background:#d3f9d822;color:var(--success)}
+[data-theme="light"] .sci-green{background:#d3f9d8}
+.sci-blue{background:#d0ebff22;color:var(--info)}
+[data-theme="light"] .sci-blue{background:#d0ebff}
+.sci-red{background:#ffe3e322;color:var(--danger)}
+[data-theme="light"] .sci-red{background:#ffe3e3}
+.sci-purple{background:rgba(124,58,237,.12);color:var(--archive)}
+.sc-val{font-size:28px;font-weight:800;letter-spacing:-.03em;line-height:1}
+.sc-sub{font-size:11px;color:var(--text3);margin-top:4px}
+.cv-green{color:var(--success)}.cv-blue{color:var(--info)}.cv-red{color:var(--danger)}.cv-purple{color:var(--archive)}
+
+.toolbar{display:flex;gap:8px;align-items:center;margin-bottom:14px;flex-wrap:wrap}
+.search-wrap{position:relative;min-width:160px;max-width:260px;flex:1}
+.search-wrap svg{position:absolute;left:10px;top:50%;transform:translateY(-50%);color:var(--text3);pointer-events:none}
+.search-wrap input{width:100%;padding:8px 12px 8px 32px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);font-family:var(--font);font-size:13px;color:var(--text);outline:none;transition:border-color .15s,box-shadow .15s}
+.search-wrap input:focus{border-color:var(--border2);box-shadow:0 0 0 3px rgba(128,128,128,.1)}
+.search-wrap input::placeholder{color:var(--text3)}
+.sel-filter{padding:8px 28px 8px 10px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);font-family:var(--font);font-size:13px;color:var(--text);outline:none;cursor:pointer;appearance:none;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 24 24' fill='none' stroke='%239ba0b0' stroke-width='2'%3E%3Cpolyline points='6 9 12 15 18 9'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 8px center}
+
+.date-filter-grp{display:flex;align-items:center;gap:6px;border:1px solid var(--border);border-radius:var(--r);background:var(--surface);padding:0 8px;height:36px}
+.date-filter-grp label{font-size:11px;font-weight:600;color:var(--text2);white-space:nowrap}
+.date-filter-grp .cal-icon{color:var(--text2);flex-shrink:0;display:flex;align-items:center}
+.date-filter-grp input[type="date"]{border:none;outline:none;font-family:var(--font);font-size:13px;color:var(--text);background:transparent;padding:0;cursor:pointer;color-scheme:light dark}
+[data-theme="dark"] .date-filter-grp input[type="date"]{color-scheme:dark}
+.date-clear{background:none;border:none;cursor:pointer;color:var(--text3);display:flex;align-items:center;padding:2px;border-radius:4px;transition:color .15s}
+.date-clear:hover{color:var(--danger)}
+
+.spacer{flex:1}
+.row-info{font-size:12px;color:var(--text3)}
+
+.sort-th{cursor:pointer;user-select:none;white-space:nowrap}
+.sort-th:hover{color:var(--text)}
+.sort-th span{display:inline-flex;align-items:center;gap:4px}
+.sort-arrow{font-size:9px;opacity:.4}
+.sort-th.asc .sort-arrow-asc,.sort-th.desc .sort-arrow-desc{opacity:1}
+
+.table-wrap{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);box-shadow:var(--sh);overflow:hidden}
+table{width:100%;border-collapse:collapse}
+thead tr{border-bottom:1px solid var(--border)}
+thead th{padding:10px 14px;text-align:left;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;white-space:nowrap;background:var(--surface)}
+tbody tr{border-bottom:1px solid var(--border);transition:background .1s}
+tbody tr:last-child{border-bottom:none}
+tbody tr:hover{background:var(--surface2)}
+tbody tr.rp-row{background:rgba(224,49,49,.06)}
+[data-theme="dark"] tbody tr.rp-row{background:rgba(244,115,115,.08)}
+tbody tr.rp-row:hover{background:rgba(224,49,49,.12)}
+tbody tr.archived-row{opacity:.65}
+tbody td{padding:11px 14px;font-size:13px;color:var(--text);vertical-align:middle}
+.td-mtxn{font-family:var(--mono);font-size:11px;font-weight:500;color:var(--text2)}
+.td-sup{font-weight:600}
+.td-date{color:var(--text2);font-size:12px;white-space:nowrap}
+.td-rem{max-width:160px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text2);font-size:12px}
+.td-rem.prob{color:var(--danger);font-weight:700}
+.td-act{display:flex;gap:4px;align-items:center}
+.empty-st{text-align:center;padding:52px 24px;color:var(--text3)}
+.empty-st svg{margin:0 auto 10px;display:block;opacity:.3}
+.empty-st p{font-size:13px}
+
+.bdg{display:inline-flex;align-items:center;padding:3px 9px;border-radius:99px;font-size:11px;font-weight:700;white-space:nowrap}
+[data-theme="light"] .b1{background:#f0f1f4;color:#4b5563}
+[data-theme="light"] .b2{background:#e3e8f0;color:#3a4a60}
+[data-theme="light"] .b3{background:#dbeafe;color:#1e40af}
+[data-theme="light"] .b4{background:#fef9c3;color:#854d0e}
+[data-theme="light"] .b5{background:#f3e8ff;color:#6b21a8}
+[data-theme="light"] .b6{background:#dcfce7;color:#15803d}
+[data-theme="light"] .b7{background:#fee2e2;color:#b91c1c}
+[data-theme="light"] .b8{background:#ede9fe;color:#5b21b6}
+[data-theme="dark"] .b1{background:#2d2d2d;color:#aaaaaa}
+[data-theme="dark"] .b2{background:#323232;color:#9ab0c8}
+[data-theme="dark"] .b3{background:#1e3a5f;color:#93c5fd}
+[data-theme="dark"] .b4{background:#3d2e00;color:#fbbf24}
+[data-theme="dark"] .b5{background:#2e1b4e;color:#c4b5fd}
+[data-theme="dark"] .b6{background:#14321e;color:#4ade80}
+[data-theme="dark"] .b7{background:#3d1515;color:#f87171}
+[data-theme="dark"] .b8{background:#2e1b4e;color:#a78bfa}
+
+.archive-banner{
+  display:flex;align-items:center;gap:10px;padding:10px 14px;
+  background:rgba(124,58,237,.07);border:1px solid rgba(124,58,237,.2);
+  border-radius:var(--r);margin-bottom:14px;font-size:13px;color:var(--archive);
+}
+.archive-banner svg{flex-shrink:0}
+.archive-banner strong{font-weight:700}
+
+.pag-bar{display:flex;align-items:center;justify-content:space-between;padding:11px 14px;border-top:1px solid var(--border);background:var(--surface);flex-wrap:wrap;gap:8px}
+.pag-info{font-size:12px;color:var(--text3)}
+.pag-right{display:flex;align-items:center;gap:8px}
+.pag-ctrl{display:flex;gap:3px;align-items:center}
+.pb-btn{width:30px;height:30px;border-radius:var(--r);border:1px solid var(--border);background:var(--surface);display:flex;align-items:center;justify-content:center;cursor:pointer;font-size:12px;font-weight:600;color:var(--text2);transition:all .15s;font-family:var(--font)}
+.pb-btn:hover:not([disabled]){background:var(--surface2);color:var(--text);border-color:var(--border2)}
+.pb-btn.on{background:var(--primary);color:var(--primary-fg);border-color:var(--primary)}
+.pb-btn[disabled]{opacity:.35;cursor:default}
+.pb-btn svg{width:11px;height:11px}
+.pg-size-sel{padding:4px 8px;border:1px solid var(--border);border-radius:var(--r);font-family:var(--font);font-size:12px;color:var(--text);background:var(--surface);outline:none;cursor:pointer}
+
+.moverlay{position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:50;display:none;align-items:center;justify-content:center}
+[data-theme="dark"] .moverlay{background:rgba(0,0,0,.75)}
+.moverlay.open{display:flex;animation:fadeIn .15s ease}
+@keyframes fadeIn{from{opacity:0}to{opacity:1}}
+.modal{background:var(--surface);border:1px solid var(--border);border-radius:var(--rxl);box-shadow:var(--sh-lg);width:100%;max-width:520px;margin:16px;animation:slideUp .2s ease;max-height:90vh;overflow-y:auto}
+.modal-sm{max-width:380px}
+.modal-view{max-width:560px}
+@keyframes slideUp{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:translateY(0)}}
+.mhdr{padding:20px 20px 0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}
+.mhdr h2{font-size:16px;font-weight:800;letter-spacing:-.01em}
+.mhdr p{font-size:12px;color:var(--text2);margin-top:3px}
+.mbody{padding:18px 20px}
+.mfoot{padding:0 20px 20px;display:flex;justify-content:flex-end;gap:8px}
+.mcls{background:transparent;border:none;cursor:pointer;color:var(--text2);padding:4px;border-radius:var(--r);display:flex;align-items:center;justify-content:center;transition:background .15s;flex-shrink:0}
+.mcls:hover{background:var(--surface2);color:var(--text)}
+
+.fg{display:grid;gap:13px}
+.frow{display:grid;grid-template-columns:1fr 1fr;gap:13px}
+.fgrp{display:flex;flex-direction:column;gap:4px}
+.fgrp label{font-size:12px;font-weight:600;color:var(--text2)}
+.fgrp input,.fgrp select,.fgrp textarea{padding:8px 10px;border:1px solid var(--border);border-radius:var(--r);font-family:var(--font);font-size:13px;color:var(--text);background:var(--surface);outline:none;transition:border-color .15s,box-shadow .15s;width:100%}
+.fgrp input:focus,.fgrp select:focus,.fgrp textarea:focus{border-color:var(--border2);box-shadow:0 0 0 3px rgba(128,128,128,.12)}
+.fgrp textarea{resize:vertical;min-height:68px}
+.fgrp select option{background:var(--surface);color:var(--text)}
+.has-err{border-color:var(--danger)!important;box-shadow:0 0 0 3px rgba(224,49,49,.1)!important}
+[data-theme="dark"] .fgrp input[type="date"]{color-scheme:dark}
+
+.field-hint{font-size:11px;color:var(--text3);margin-top:2px}
+
+.vd-grid{display:grid;gap:0;border:1px solid var(--border);border-radius:var(--rl);overflow:hidden}
+.vd-row{display:grid;grid-template-columns:150px 1fr;border-bottom:1px solid var(--border)}
+.vd-row:last-child{border-bottom:none}
+.vd-lbl{padding:11px 14px;font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;background:var(--surface2);display:flex;align-items:center}
+.vd-val{padding:11px 14px;font-size:13px;color:var(--text);display:flex;align-items:center;gap:8px;word-break:break-word}
+.vd-val.mono{font-family:var(--mono);font-size:12px}
+.vd-val.rem-full{align-items:flex-start;padding-top:13px}
+.vm-status-bar{height:4px;border-radius:0 0 var(--rxl) var(--rxl);margin-top:-1px}
+
+.delicon{width:46px;height:46px;background:rgba(224,49,49,.12);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.archicon{width:46px;height:46px;background:rgba(124,58,237,.12);border-radius:50%;display:flex;align-items:center;justify-content:center;margin:0 auto 12px}
+.cbody{text-align:center;padding:22px 20px 0}
+.cbody h2{font-size:16px;font-weight:800;margin-bottom:6px}
+.cbody p{font-size:13px;color:var(--text2)}
+
+.ins-grid{display:grid;grid-template-columns:repeat(2,1fr);gap:16px;margin-bottom:16px}
+.ccard{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);padding:18px;box-shadow:var(--sh)}
+.ccard.full{grid-column:1/-1}
+.ccard h3{font-size:13px;font-weight:800;letter-spacing:-.01em}
+.csub{font-size:11px;color:var(--text3);margin-top:2px;margin-bottom:14px}
+.big-nums{display:grid;grid-template-columns:repeat(3,1fr);gap:0}
+.bnum{text-align:center;padding:12px 8px}
+.bnum:not(:last-child){border-right:1px solid var(--border)}
+.bv{font-size:36px;font-weight:800;letter-spacing:-.04em;line-height:1}
+.bl{font-size:10px;color:var(--text3);margin-top:5px;font-weight:600;text-transform:uppercase;letter-spacing:.05em}
+.bar-chart{display:flex;flex-direction:column;gap:9px}
+.br-row{display:flex;align-items:center;gap:8px}
+.br-lbl{font-size:11px;color:var(--text2);font-weight:500;min-width:130px;text-align:right;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.br-track{flex:1;height:18px;background:var(--surface2);border-radius:4px;overflow:hidden}
+.br-fill{height:100%;border-radius:4px;display:flex;align-items:center;justify-content:flex-end;padding-right:5px;width:0;transition:width .7s cubic-bezier(.34,1.4,.64,1)}
+.br-v{font-size:10px;font-weight:800;color:#fff}
+[data-theme="dark"] .br-v{color:rgba(0,0,0,.8)}
+.br-n{font-size:11px;color:var(--text3);min-width:22px;text-align:right}
+.donut-line-wrap{display:grid;grid-template-columns:auto 1fr;gap:18px;align-items:center}
+.donut-wrap{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.d-legend{display:flex;flex-direction:column;gap:7px;flex:1}
+.li{display:flex;align-items:center;gap:7px;font-size:12px}
+.ldot{width:9px;height:9px;border-radius:50%;flex-shrink:0}
+.llbl{color:var(--text2);flex:1}
+.lval{font-weight:700;color:var(--text)}
+.lpct{font-size:11px;color:var(--text3)}
+.line-chart-wrap{border-left:1px solid var(--border);padding-left:18px;min-width:0}
+.line-chart-title{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.05em;margin-bottom:8px}
+#line-svg{overflow:visible}
+.tl-grid{display:flex;flex-direction:column;gap:9px}
+.tl-row{display:grid;grid-template-columns:80px 1fr 32px;align-items:center;gap:8px}
+.tl-mo{font-size:11px;color:var(--text3);font-weight:500}
+.tl-track{height:14px;background:var(--surface2);border-radius:3px;overflow:hidden}
+.tl-fill{height:100%;background:var(--primary);border-radius:3px;width:0;transition:width .6s ease}
+.tl-n{font-size:11px;font-weight:700;color:var(--text2);text-align:right}
+.act-list{display:flex;flex-direction:column}
+.act-item{display:flex;align-items:flex-start;gap:10px;padding:10px 0;border-bottom:1px solid var(--border);opacity:0;transform:translateY(8px);transition:opacity .4s ease,transform .4s ease}
+.act-item.visible{opacity:1;transform:none}
+.act-item:last-child{border-bottom:none}
+.act-dot{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0;margin-top:1px}
+.act-body{flex:1;min-width:0}
+.act-title{font-size:13px;font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.act-sub{font-size:11px;color:var(--text3);margin-top:3px}
+.act-date{font-size:11px;color:var(--text3);white-space:nowrap}
+
+#toasts{position:fixed;top:18px;right:18px;z-index:9999;display:flex;flex-direction:column;gap:8px;pointer-events:none}
+.toast{background:var(--surface);border:1px solid var(--border);border-radius:var(--rl);box-shadow:var(--sh-md);padding:11px 14px;display:flex;align-items:center;gap:10px;min-width:250px;max-width:340px;pointer-events:all;animation:tin .25s ease;font-size:13px;position:relative;overflow:hidden}
+.toast.tout{animation:tout .22s ease forwards}
+@keyframes tin{from{opacity:0;transform:translateX(18px)}to{opacity:1;transform:translateX(0)}}
+@keyframes tout{from{opacity:1;transform:translateX(0)}to{opacity:0;transform:translateX(18px)}}
+.ticon{width:26px;height:26px;border-radius:7px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.t-success .ticon{background:rgba(74,222,128,.15);color:var(--success)}
+.t-error .ticon{background:rgba(244,115,115,.15);color:var(--danger)}
+.t-info .ticon{background:rgba(96,165,250,.15);color:var(--info)}
+.t-warning .ticon{background:rgba(251,191,36,.15);color:var(--warning)}
+.t-archive .ticon{background:rgba(124,58,237,.15);color:var(--archive)}
+.t-body{flex:1;min-width:0}
+.t-title{font-weight:700;font-size:13px;line-height:1.3}
+.t-msg{font-size:11px;color:var(--text2);margin-top:1px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.t-close{background:none;border:none;cursor:pointer;color:var(--text3);padding:2px;border-radius:4px;display:flex;flex-shrink:0}
+.t-close:hover{color:var(--text)}
+.t-bar{position:absolute;bottom:0;left:0;height:2px;animation:tbar linear forwards}
+.t-success .t-bar{background:var(--success)}
+.t-error .t-bar{background:var(--danger)}
+.t-info .t-bar{background:var(--info)}
+.t-warning .t-bar{background:var(--warning)}
+.t-archive .t-bar{background:var(--archive)}
+@keyframes tbar{from{width:100%}to{width:0}}
+
+#xlsx-imp{display:none}
+
+@media(max-width:860px){
+  .stats-grid{grid-template-columns:repeat(2,1fr)}
+  .ins-grid{grid-template-columns:1fr}
+  .ccard.full{grid-column:auto}
+  .donut-line-wrap{grid-template-columns:1fr;gap:12px}
+  .line-chart-wrap{border-left:none;border-top:1px solid var(--border);padding-left:0;padding-top:12px}
+}
+@media(max-width:580px){
+  .frow{grid-template-columns:1fr}
+  .vd-row{grid-template-columns:110px 1fr}
+  thead th:nth-child(6),thead th:nth-child(7),thead th:nth-child(8),thead th:nth-child(9),
+  tbody td:nth-child(6),tbody td:nth-child(7),tbody td:nth-child(8),tbody td:nth-child(9){display:none}
+  .date-filter-grp{display:none}
+}
+</style>
+</head>
+<body>
+<div id="toasts"></div>
+<input type="file" id="xlsx-imp" accept=".xlsx,.xls">
+
+<div class="layout">
+<aside class="sidebar" id="sidebar">
+
+  <div class="sidebar-logo">
+    <div class="logo-img">
+      <img src="logo.png" alt="Logo" onerror="this.style.display='none';document.getElementById('logo-fallback').style.display='flex'">
+      <div id="logo-fallback" class="logo-img-fallback" style="display:none">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="22 12 18 12 15 21 9 3 6 12 2 12"/></svg>
+      </div>
+    </div>
+    <div class="logo-text-wrap">
+      <div class="logo-text">OrderTrack</div>
+      <div class="logo-sub">v3.3</div>
+    </div>
+    <button id="collapse-btn" data-tip="Expand sidebar" title="Toggle sidebar">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+        <rect x="3" y="3" width="18" height="18" rx="2"/>
+        <line x1="9" y1="3" x2="9" y2="21"/>
+      </svg>
+    </button>
+  </div>
+
+  <nav class="sidebar-nav">
+    <div class="nav-divider" style="margin-top:2px"></div>
+    <div class="nav-section">
+      <div class="nav-lbl">Main</div>
+      <button class="sb-item active" data-page="orders" data-tip="Orders">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+        <span class="sb-label">Orders</span><span class="sb-badge" id="nav-cnt">0</span>
+      </button>
+      <button class="sb-item" data-page="insights" data-tip="Insights">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        <span class="sb-label">Insights</span>
+      </button>
+      <button class="sb-item" data-page="archive" data-tip="Archive" style="color:var(--archive)">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        <span class="sb-label">Archive</span><span class="sb-badge" id="nav-arch-cnt" style="background:rgba(124,58,237,.15);color:var(--archive)">0</span>
+      </button>
+    </div>
+
+    <div class="nav-divider"></div>
+
+    <div class="nav-section">
+      <div class="nav-lbl">Data</div>
+      <button class="sb-item" id="nav-exp" data-tip="Export XLSX">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        <span class="sb-label">Export XLSX</span>
+      </button>
+      <button class="sb-item" id="nav-imp" data-tip="Import XLSX">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span class="sb-label">Import XLSX</span>
+      </button>
+    </div>
+  </nav>
+
+  <div class="recent-panel" id="recent-panel">
+    <div class="rp-hdr">Recent Orders</div>
+    <div class="rp-list" id="rp-list"></div>
+  </div>
+
+  <div class="sidebar-footer">
+    <button class="sb-item" id="theme-btn" data-tip="Toggle theme">
+      <div id="theme-icon-wrap">
+        <svg id="theme-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>
+        </svg>
+      </div>
+      <span class="sb-label" id="theme-label">Dark mode</span>
+    </button>
+  </div>
+
+</aside>
+
+<div class="content">
+
+<!-- ORDERS PAGE -->
+<div class="page active" id="page-orders">
+  <div class="page-header">
+    <div>
+      <div class="ph-title" style="display:flex;align-items:center;gap:8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/><line x1="9" y1="21" x2="9" y2="9"/></svg>
+        Orders
+      </div>
+      <div class="ph-sub" id="today-lbl"></div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn btn-secondary" id="btn-exp">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>Export XLSX
+      </button>
+      <button class="btn btn-primary" id="btn-add">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>Add Order
+      </button>
+    </div>
+  </div>
+  <div class="pb">
+    <div class="stats-grid">
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-label">Total Orders</span><div class="sc-icon sci-gray"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg></div></div>
+        <div class="sc-val" id="st-total">0</div><div class="sc-sub">all time</div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-label">Completed</span><div class="sc-icon sci-green"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="20 6 9 17 4 12"/></svg></div></div>
+        <div class="sc-val cv-green" id="st-done">0</div><div class="sc-sub" id="st-done-p">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-label">Pending</span><div class="sc-icon sci-blue"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg></div></div>
+        <div class="sc-val cv-blue" id="st-pend">0</div><div class="sc-sub" id="st-pend-p">—</div>
+      </div>
+      <div class="stat-card">
+        <div class="sc-top"><span class="sc-label">Problem Occurred</span><div class="sc-icon sci-red"><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg></div></div>
+        <div class="sc-val cv-red" id="st-prob">0</div><div class="sc-sub" id="st-prob-p">—</div>
+      </div>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="srch" placeholder="Search MTXN, supplier, buyer, ref…">
+      </div>
+      <select class="sel-filter" id="flt-status">
+        <option value="">All Statuses</option>
+        <option value="Order Received">Order Received</option>
+        <option value="Checked Orders">Checked Orders</option>
+        <option value="Acknowledged Order">Acknowledged Order</option>
+        <option value="PO Sent">PO Sent</option>
+        <option value="POC and PH Docs Pending">POC and PH Docs Pending</option>
+        <option value="Completed">Completed</option>
+        <option value="Problem Occurred">Problem Occurred</option>
+      </select>
+      <div class="date-filter-grp">
+        <span class="cal-icon">
+          <svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="18" rx="2" ry="2"/><line x1="16" y1="2" x2="16" y2="6"/><line x1="8" y1="2" x2="8" y2="6"/><line x1="3" y1="10" x2="21" y2="10"/></svg>
+        </span>
+        <label>Date</label>
+        <input type="date" id="flt-date">
+        <button class="date-clear" id="btn-date-clear" style="display:none">
+          <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="spacer"></div>
+      <span class="row-info" id="row-cnt"></span>
+    </div>
+
+    <!-- BULK BAR (orders) -->
+    <div class="bulk-bar" id="bulk-bar">
+      <span class="bb-count"><span id="bulk-count">0</span> selected</span>
+      <button class="bb-btn bb-arch" id="bb-arch-btn" title="Archive selected">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        Archive
+      </button>
+      <button class="bb-btn bb-del" id="bb-del-btn" title="Delete selected">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        Delete
+      </button>
+      <button class="bb-btn bb-cancel" id="bb-cancel-btn">Cancel</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="cb-cell-hdr"><input type="checkbox" id="chk-all" title="Select all on page"></th>
+            <th>MTXN</th><th>Supplier</th><th>Buyer</th><th>Buyer Ref</th><th>Status</th><th>Remarks</th>
+            <th class="sort-th" id="th-odate" onclick="toggleSort('orderDate')"><span>Order Date <span class="sort-arrow sort-arrow-asc">▲</span><span class="sort-arrow sort-arrow-desc">▼</span></span></th>
+            <th class="sort-th" id="th-pdate" onclick="toggleSort('processedDate')"><span>Processed Date <span class="sort-arrow sort-arrow-asc">▲</span><span class="sort-arrow sort-arrow-desc">▼</span></span></th>
+            <th style="width:120px"></th>
+          </tr>
+        </thead>
+        <tbody id="tbl-body"></tbody>
+      </table>
+      <div class="pag-bar">
+        <span class="pag-info" id="pg-info"></span>
+        <div class="pag-right">
+          <select class="pg-size-sel" id="pg-sz"><option value="10">10 / page</option><option value="20">20 / page</option><option value="50">50 / page</option></select>
+          <div class="pag-ctrl" id="pg-ctrl"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ARCHIVE PAGE -->
+<div class="page" id="page-archive">
+  <div class="page-header">
+    <div>
+      <div class="ph-title" style="display:flex;align-items:center;gap:8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--archive)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+        Archive
+      </div>
+      <div class="ph-sub">Archived orders — restore or permanently delete</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn btn-secondary" id="btn-arch-clear-all" style="color:var(--danger);border-color:var(--danger)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>Clear All
+      </button>
+    </div>
+  </div>
+  <div class="pb">
+    <div class="archive-banner" id="arch-banner">
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>
+      <span><strong id="arch-count">0</strong> archived orders. Archived items are hidden from the main Orders view.</span>
+    </div>
+
+    <div class="toolbar">
+      <div class="search-wrap">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+        <input type="text" id="arch-srch" placeholder="Search archived orders…">
+      </div>
+      <div class="spacer"></div>
+      <span class="row-info" id="arch-row-cnt"></span>
+    </div>
+
+    <!-- BULK BAR (archive) -->
+    <div class="bulk-bar arch-mode" id="arch-bulk-bar">
+      <span class="bb-count"><span id="arch-bulk-count">0</span> selected</span>
+      <button class="bb-btn" id="abb-restore-btn" style="background:rgba(47,158,68,.15);color:var(--success)" title="Restore selected">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+        Restore
+      </button>
+      <button class="bb-btn bb-del" id="abb-del-btn" title="Permanently delete selected">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+        Delete
+      </button>
+      <button class="bb-btn bb-cancel" id="abb-cancel-btn">Cancel</button>
+    </div>
+
+    <div class="table-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th class="cb-cell-hdr"><input type="checkbox" id="arch-chk-all" title="Select all on page"></th>
+            <th>MTXN</th><th>Supplier</th><th>Buyer</th><th>Status</th><th>Remarks</th>
+            <th>Order Date</th><th>Archived On</th>
+            <th style="width:110px"></th>
+          </tr>
+        </thead>
+        <tbody id="arch-tbl-body"></tbody>
+      </table>
+      <div class="pag-bar">
+        <span class="pag-info" id="arch-pg-info"></span>
+        <div class="pag-right">
+          <select class="pg-size-sel" id="arch-pg-sz"><option value="10">10 / page</option><option value="20">20 / page</option><option value="50">50 / page</option></select>
+          <div class="pag-ctrl" id="arch-pg-ctrl"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- INSIGHTS PAGE -->
+<div class="page" id="page-insights">
+  <div class="page-header">
+    <div>
+      <div class="ph-title" style="display:flex;align-items:center;gap:8px">
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="20" x2="18" y2="10"/><line x1="12" y1="20" x2="12" y2="4"/><line x1="6" y1="20" x2="6" y2="14"/></svg>
+        Insights
+      </div>
+      <div class="ph-sub">Visual pipeline analytics</div>
+    </div>
+    <div class="hdr-actions">
+      <button class="btn btn-secondary" data-page="orders">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/></svg>Back
+      </button>
+    </div>
+  </div>
+  <div class="pb">
+    <div class="ccard full" style="margin-bottom:16px">
+      <div class="big-nums">
+        <div class="bnum"><div class="bv" id="ins-tot">0</div><div class="bl">Total Orders</div></div>
+        <div class="bnum"><div class="bv cv-green" id="ins-rate">0%</div><div class="bl">Completion Rate</div></div>
+        <div class="bnum"><div class="bv cv-red" id="ins-prob">0%</div><div class="bl">Problem Rate</div></div>
+      </div>
+    </div>
+    <div class="ins-grid">
+      <div class="ccard"><h3>Status Breakdown</h3><div class="csub">Orders by current stage</div><div class="bar-chart" id="ins-bars"></div></div>
+      <div class="ccard">
+        <h3>Pipeline Health</h3><div class="csub">Proportion of each stage</div>
+        <div class="donut-line-wrap">
+          <div class="donut-wrap">
+            <svg width="130" height="130" viewBox="0 0 130 130" id="ins-donut"></svg>
+            <div class="d-legend" id="ins-leg"></div>
+          </div>
+          <div class="line-chart-wrap">
+            <div class="line-chart-title">Monthly Trend</div>
+            <svg id="line-svg" width="220" height="120"></svg>
+          </div>
+        </div>
+      </div>
+      <div class="ccard full"><h3>Monthly Volume</h3><div class="csub">Orders placed per month</div><div class="tl-grid" id="ins-tl"></div></div>
+      <div class="ccard full"><h3>Recent Activity</h3><div class="csub">Last 10 orders added</div><div class="act-list" id="ins-act"></div></div>
+    </div>
+  </div>
+</div>
+
+</div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="moverlay" id="om">
+  <div class="modal">
+    <div class="mhdr"><div><h2 id="om-title">Add Order</h2><p id="om-sub">Fill in the order details.</p></div>
+      <button class="mcls" data-close="om"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div class="mbody">
+      <div class="fg">
+        <div class="frow">
+          <div class="fgrp">
+            <label>MTXN</label>
+            <input type="text" id="f-mtxn" placeholder="e.g. A260002474" autocomplete="off">
+            <span class="field-hint" id="f-mtxn-hint"></span>
+          </div>
+          <div class="fgrp"><label>Supplier <span style="color:var(--danger)">*</span></label><input type="text" id="f-sup" placeholder="e.g. Acme Corp" autocomplete="off"></div>
+        </div>
+        <div class="frow">
+          <div class="fgrp"><label>Buyer Name</label><input type="text" id="f-buyer" placeholder="e.g. Juan dela Cruz" autocomplete="off"></div>
+          <div class="fgrp">
+            <label>Buyer Reference</label>
+            <input type="text" id="f-buyerref" placeholder="e.g. HD86-26V-0120-1" autocomplete="off">
+          </div>
+        </div>
+        <div class="fgrp"><label>Progress Status <span style="color:var(--danger)">*</span></label>
+          <select id="f-stat">
+            <option value="">— Select status —</option>
+            <option value="Order Received">Order Received</option>
+            <option value="Checked Orders">Checked Orders</option>
+            <option value="Acknowledged Order">Acknowledged Order</option>
+            <option value="PO Sent">PO Sent</option>
+            <option value="POC and PH Docs Pending">POC and PH Docs Pending</option>
+            <option value="Completed">Completed</option>
+            <option value="Problem Occurred">Problem Occurred</option>
+          </select>
+        </div>
+        <div class="fgrp"><label>Remarks</label><textarea id="f-rem" placeholder="Notes, issue details…"></textarea></div>
+        <div class="frow">
+          <div class="fgrp"><label>Order Date</label><input type="date" id="f-odate"></div>
+          <div class="fgrp"><label>Processed Date</label><input type="date" id="f-pdate"></div>
+        </div>
+      </div>
+    </div>
+    <div class="mfoot"><button class="btn btn-secondary" data-close="om">Cancel</button><button class="btn btn-primary" id="btn-save">Save Order</button></div>
+  </div>
+</div>
+
+<!-- VIEW MODAL -->
+<div class="moverlay" id="vm">
+  <div class="modal modal-view">
+    <div class="mhdr">
+      <div><h2 id="vm-title">Order Details</h2><p id="vm-sub">Read-only view.</p></div>
+      <button class="mcls" data-close="vm"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button>
+    </div>
+    <div id="vm-status-bar" class="vm-status-bar"></div>
+    <div class="mbody" style="padding-top:14px"><div class="vd-grid" id="vm-grid"></div></div>
+    <div class="mfoot">
+      <button class="btn btn-secondary" data-close="vm">Close</button>
+      <button class="btn btn-secondary" id="vm-btn-edit">
+        <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>Edit
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- DELETE MODAL (single) -->
+<div class="moverlay" id="dm">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="delicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg></div>
+      <h2>Delete Order</h2><p>This will permanently remove the order. Cannot be undone.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px"><button class="btn btn-secondary" data-close="dm">Cancel</button><button class="btn btn-danger" id="btn-del-ok">Delete Order</button></div>
+  </div>
+</div>
+
+<!-- ARCHIVE CONFIRM MODAL (single) -->
+<div class="moverlay" id="am">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="archicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--archive)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></div>
+      <h2>Archive Order</h2><p>This order will be moved to the Archive. You can restore it any time.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="am">Cancel</button>
+      <button class="btn btn-primary" id="btn-arch-ok" style="background:var(--archive);border-color:var(--archive)">Archive</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK DELETE CONFIRM -->
+<div class="moverlay" id="bdm">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="delicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>
+      <h2>Delete <span id="bdm-count">0</span> Orders?</h2>
+      <p>This will permanently remove the selected orders. Cannot be undone.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="bdm">Cancel</button>
+      <button class="btn btn-danger" id="btn-bdm-ok">Delete All Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK ARCHIVE CONFIRM -->
+<div class="moverlay" id="bam">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="archicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--archive)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></div>
+      <h2>Archive <span id="bam-count">0</span> Orders?</h2>
+      <p>Selected orders will be moved to the Archive. You can restore them at any time.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="bam">Cancel</button>
+      <button class="btn btn-primary" id="btn-bam-ok" style="background:var(--archive);border-color:var(--archive)">Archive All Selected</button>
+    </div>
+  </div>
+</div>
+
+<!-- PERM DELETE SINGLE (archive page) -->
+<div class="moverlay" id="pdm">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="delicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>
+      <h2>Permanently Delete?</h2>
+      <p>You're about to permanently delete <strong id="pdm-name"></strong>. This cannot be undone.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="pdm">Cancel</button>
+      <button class="btn btn-danger" id="btn-pdm-ok">Delete Forever</button>
+    </div>
+  </div>
+</div>
+
+<!-- BULK PERM DELETE (archive page) -->
+<div class="moverlay" id="abdm">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="delicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>
+      <h2>Delete <span id="abdm-count">0</span> Archived Orders?</h2>
+      <p>These will be permanently deleted. This cannot be undone.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="abdm">Cancel</button>
+      <button class="btn btn-danger" id="btn-abdm-ok">Delete Forever</button>
+    </div>
+  </div>
+</div>
+
+<!-- CLEAR ALL ARCHIVE -->
+<div class="moverlay" id="cam">
+  <div class="modal modal-sm">
+    <div class="cbody">
+      <div class="delicon"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="var(--danger)" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></div>
+      <h2>Clear All Archives</h2><p>Permanently delete all archived orders? This cannot be undone.</p>
+    </div>
+    <div class="mfoot" style="justify-content:center;padding-top:16px">
+      <button class="btn btn-secondary" data-close="cam">Cancel</button>
+      <button class="btn btn-danger" id="btn-cam-ok">Delete All</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY='ordertracker_orders_v3';
+const ARCHIVE_KEY='ordertracker_archive_v1';
+const THEME_KEY='ordertracker_theme_v1';
+const SB_KEY='ordertracker_sb_v1';
+let orders=[],archived=[],editId=null,delId=null,viewId=null,archId=null,permDelId=null;
+let q='',fltS='',fltDate='';
+let curPage=1,pgSize=10;
+let sortCol='orderDate',sortDir='desc';
+let archQ='',archPage=1,archPgSize=10;
+let selectedIds=new Set();
+let archSelectedIds=new Set();
+
+const sidebar=document.getElementById('sidebar');
+const collapseBtn=document.getElementById('collapse-btn');
+
+function setSidebarState(collapsed,save){
+  if(collapsed){sidebar.classList.add('collapsed');collapseBtn.setAttribute('data-tip','Expand sidebar');}
+  else{sidebar.classList.remove('collapsed');collapseBtn.setAttribute('data-tip','Collapse sidebar');}
+  if(save)localStorage.setItem(SB_KEY,collapsed?'1':'0');
+}
+collapseBtn.addEventListener('click',()=>setSidebarState(!sidebar.classList.contains('collapsed'),true));
+function initSidebar(){setSidebarState(localStorage.getItem(SB_KEY)==='1',false);}
+
+function initTheme(){applyTheme(localStorage.getItem(THEME_KEY)||'light',false);}
+function applyTheme(theme,save=true){
+  document.documentElement.setAttribute('data-theme',theme);
+  if(save)localStorage.setItem(THEME_KEY,theme);
+  const icon=document.getElementById('theme-icon');
+  const label=document.getElementById('theme-label');
+  const wrap=document.getElementById('theme-icon-wrap');
+  wrap.style.transition='transform .5s cubic-bezier(.34,1.56,.64,1)';
+  wrap.style.transform=theme==='dark'?'rotate(-20deg) scale(1.15)':'rotate(30deg) scale(1.15)';
+  setTimeout(()=>{wrap.style.transform='';},300);
+  if(theme==='dark'){
+    icon.innerHTML=`<path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>`;
+    if(label)label.textContent='Light mode';
+  } else {
+    icon.innerHTML=`<circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/>`;
+    if(label)label.textContent='Dark mode';
+  }
+}
+document.getElementById('theme-btn').addEventListener('click',()=>applyTheme(document.documentElement.getAttribute('data-theme')==='dark'?'light':'dark'));
+
+function saveOrders(){try{localStorage.setItem(STORAGE_KEY,JSON.stringify(orders));}catch(e){}}
+function loadOrders(){try{const r=localStorage.getItem(STORAGE_KEY);if(r)orders=JSON.parse(r)||[];}catch(e){orders=[];}}
+function saveArchived(){try{localStorage.setItem(ARCHIVE_KEY,JSON.stringify(archived));}catch(e){}}
+function loadArchived(){try{const r=localStorage.getItem(ARCHIVE_KEY);if(r)archived=JSON.parse(r)||[];}catch(e){archived=[];}}
+
+function isoToday(){const d=new Date();return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+function fmtDate(iso){
+  if(!iso)return'';const parts=String(iso).split('-');
+  if(parts.length!==3)return iso;
+  const d=new Date(Number(parts[0]),Number(parts[1])-1,Number(parts[2]));
+  if(isNaN(d.getTime()))return iso;
+  return d.toLocaleDateString('en-PH',{year:'numeric',month:'short',day:'numeric'});
+}
+function uid(){return Date.now().toString(36)+Math.random().toString(36).slice(2)}
+function esc(s){if(!s)return'';return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;')}
+
+document.getElementById('today-lbl').textContent=new Date().toLocaleDateString('en-PH',{weekday:'long',year:'numeric',month:'long',day:'numeric'});
+
+const TICONS={
+  success:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="20 6 9 17 4 12"/></svg>`,
+  error:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
+  info:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="10"/><line x1="12" y1="16" x2="12" y2="12"/><line x1="12" y1="8" x2="12.01" y2="8"/></svg>`,
+  warning:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>`,
+  archive:`<svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg>`
+};
+function toast(type,title,msg,dur=3400){
+  const el=document.createElement('div');el.className=`toast t-${type}`;
+  el.innerHTML=`<div class="ticon">${TICONS[type]||TICONS.info}</div><div class="t-body"><div class="t-title">${esc(title)}</div>${msg?`<div class="t-msg">${esc(msg)}</div>`:''}</div><button class="t-close" onclick="killToast(this.closest('.toast'))"><svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg></button><div class="t-bar" style="animation-duration:${dur}ms"></div>`;
+  document.getElementById('toasts').appendChild(el);setTimeout(()=>killToast(el),dur);
+}
+function killToast(el){if(!el||el.classList.contains('tout'))return;el.classList.add('tout');setTimeout(()=>el.remove(),230);}
+
+const SC={
+  'Order Received':{cls:'b1',color:'#9ca3af',darkColor:'#6b7280',lbl:'Order Received'},
+  'Checked Orders':{cls:'b2',color:'#6b7280',darkColor:'#8da8c2',lbl:'Checked Orders'},
+  'Acknowledged Order':{cls:'b3',color:'#3b82f6',darkColor:'#60a5fa',lbl:'Acknowledged'},
+  'PO Sent':{cls:'b4',color:'#f59e0b',darkColor:'#fbbf24',lbl:'PO Sent'},
+  'POC and PH Docs Pending':{cls:'b5',color:'#a855f7',darkColor:'#c084fc',lbl:'POC & PH Docs'},
+  'Completed':{cls:'b6',color:'#22c55e',darkColor:'#4ade80',lbl:'Completed'},
+  'Problem Occurred':{cls:'b7',color:'#ef4444',darkColor:'#f87171',lbl:'Problem Occurred'},
+};
+function getStatusColor(s){const c=SC[s]||SC['Order Received'];return document.documentElement.getAttribute('data-theme')==='dark'?(c.darkColor||c.color):c.color;}
+function badge(s){const c=SC[s]||SC['Order Received'];return`<span class="bdg ${c.cls}">${esc(s)}</span>`}
+
+// ── DUPLICATE MTXN CHECK ──
+// Returns the conflicting order if another order already has this MTXN, else null
+function findDuplicateMtxn(mtxn, excludeId){
+  if(!mtxn||!mtxn.trim())return null;
+  const val=mtxn.trim().toLowerCase();
+  return orders.find(o=>o.id!==excludeId&&(o.mtxn||'').trim().toLowerCase()===val)||null;
+}
+
+// Live hint on MTXN input
+document.getElementById('f-mtxn').addEventListener('input',function(){
+  const hint=document.getElementById('f-mtxn-hint');
+  const dup=findDuplicateMtxn(this.value,editId);
+  if(dup){
+    hint.textContent=`⚠ Already used by: ${dup.supplier}${dup.buyer?' · '+dup.buyer:''}`;
+    hint.style.color='var(--danger)';
+    this.classList.add('has-err');
+  } else {
+    hint.textContent='';
+    this.classList.remove('has-err');
+  }
+});
+
+function renderRecentOrders(){
+  const list=document.getElementById('rp-list');
+  const recent=[...orders].sort((a,b)=>(b.orderDate||'')>(a.orderDate||'')?1:-1).slice(0,10);
+  if(!recent.length){list.innerHTML='<div class="rp-empty">No orders yet</div>';return;}
+  list.innerHTML=recent.map(o=>`<div class="rp-item" onclick="openView('${o.id}')">
+    <div class="rp-dot" style="background:${getStatusColor(o.status)}"></div>
+    <div class="rp-info">
+      <div class="rp-sup">${esc(o.supplier||o.mtxn||'Unknown')}</div>
+      <div class="rp-date">${o.orderDate?fmtDate(o.orderDate):'—'}</div>
+    </div>
+  </div>`).join('');
+}
+
+function toggleSort(col){
+  if(sortCol===col){sortDir=sortDir==='asc'?'desc':'asc';}else{sortCol=col;sortDir='desc';}
+  updateSortHeaders();curPage=1;renderTable();
+}
+function updateSortHeaders(){
+  ['orderDate','processedDate'].forEach(col=>{
+    const th=document.getElementById(col==='orderDate'?'th-odate':'th-pdate');
+    th.classList.remove('asc','desc');if(sortCol===col)th.classList.add(sortDir);
+  });
+}
+function sortedFiltered(){
+  const lq=q.trim().toLowerCase();
+  return orders.filter(o=>{
+    const mq=!lq||(o.mtxn||'').toLowerCase().includes(lq)||(o.supplier||'').toLowerCase().includes(lq)||(o.buyer||'').toLowerCase().includes(lq)||(o.buyerRef||'').toLowerCase().includes(lq);
+    return mq&&(!fltS||o.status===fltS)&&(!fltDate||o.orderDate===fltDate);
+  }).sort((a,b)=>{const av=a[sortCol]||'',bv=b[sortCol]||'';return av<bv?(sortDir==='asc'?-1:1):av>bv?(sortDir==='asc'?1:-1):0;});
+}
+
+function updateBulkBar(){
+  const bar=document.getElementById('bulk-bar');
+  const n=selectedIds.size;
+  bar.classList.toggle('show',n>0);
+  document.getElementById('bulk-count').textContent=n;
+}
+function clearSelection(){selectedIds.clear();updateBulkBar();renderTable();}
+function getPageIds(){const fd=sortedFiltered();const s=(curPage-1)*pgSize;return fd.slice(s,s+pgSize).map(o=>o.id);}
+
+function updateArchBulkBar(){
+  const bar=document.getElementById('arch-bulk-bar');
+  const n=archSelectedIds.size;
+  bar.classList.toggle('show',n>0);
+  document.getElementById('arch-bulk-count').textContent=n;
+}
+function clearArchSelection(){archSelectedIds.clear();updateArchBulkBar();renderArchiveTable();}
+function getArchPageIds(){const fd=filteredArchive();const s=(archPage-1)*archPgSize;return fd.slice(s,s+archPgSize).map(o=>o.id);}
+
+document.getElementById('chk-all').addEventListener('change',function(){
+  const pageIds=getPageIds();
+  if(this.checked){pageIds.forEach(id=>selectedIds.add(id));}
+  else{pageIds.forEach(id=>selectedIds.delete(id));}
+  updateBulkBar();renderTable();
+});
+document.getElementById('arch-chk-all').addEventListener('change',function(){
+  const pageIds=getArchPageIds();
+  if(this.checked){pageIds.forEach(id=>archSelectedIds.add(id));}
+  else{pageIds.forEach(id=>archSelectedIds.delete(id));}
+  updateArchBulkBar();renderArchiveTable();
+});
+
+function toggleRow(id){
+  if(selectedIds.has(id))selectedIds.delete(id);else selectedIds.add(id);
+  updateBulkBar();
+  const row=document.querySelector(`tr[data-id="${id}"]`);
+  if(row){const cb=row.querySelector('input[type=checkbox]');if(cb)cb.checked=selectedIds.has(id);row.classList.toggle('selected',selectedIds.has(id));}
+  syncSelectAllCheckbox();
+}
+function toggleArchRow(id){
+  if(archSelectedIds.has(id))archSelectedIds.delete(id);else archSelectedIds.add(id);
+  updateArchBulkBar();
+  const row=document.querySelector(`#arch-tbl-body tr[data-id="${id}"]`);
+  if(row){const cb=row.querySelector('input[type=checkbox]');if(cb)cb.checked=archSelectedIds.has(id);row.classList.toggle('selected',archSelectedIds.has(id));}
+  syncArchSelectAllCheckbox();
+}
+function syncSelectAllCheckbox(){
+  const pageIds=getPageIds();
+  const allChecked=pageIds.length>0&&pageIds.every(id=>selectedIds.has(id));
+  const someChecked=pageIds.some(id=>selectedIds.has(id));
+  const chkAll=document.getElementById('chk-all');
+  chkAll.checked=allChecked;chkAll.indeterminate=!allChecked&&someChecked;
+}
+function syncArchSelectAllCheckbox(){
+  const pageIds=getArchPageIds();
+  const allChecked=pageIds.length>0&&pageIds.every(id=>archSelectedIds.has(id));
+  const someChecked=pageIds.some(id=>archSelectedIds.has(id));
+  const chkAll=document.getElementById('arch-chk-all');
+  chkAll.checked=allChecked;chkAll.indeterminate=!allChecked&&someChecked;
+}
+
+document.getElementById('bb-cancel-btn').addEventListener('click',clearSelection);
+document.getElementById('abb-cancel-btn').addEventListener('click',clearArchSelection);
+
+document.getElementById('bb-arch-btn').addEventListener('click',()=>{
+  if(!selectedIds.size)return;
+  document.getElementById('bam-count').textContent=selectedIds.size;openM('bam');
+});
+document.getElementById('btn-bam-ok').addEventListener('click',()=>{
+  const ids=[...selectedIds];let count=0;
+  ids.forEach(id=>{const i=orders.findIndex(o=>o.id===id);if(i>=0){archived.push({...orders[i],archivedOn:isoToday()});orders.splice(i,1);count++;}});
+  saveOrders();saveArchived();selectedIds.clear();updateBulkBar();render();closeM('bam');
+  toast('archive',`${count} order${count!==1?'s':''} archived`,`Moved to Archive`);
+});
+
+document.getElementById('bb-del-btn').addEventListener('click',()=>{
+  if(!selectedIds.size)return;
+  document.getElementById('bdm-count').textContent=selectedIds.size;openM('bdm');
+});
+document.getElementById('btn-bdm-ok').addEventListener('click',()=>{
+  const ids=[...selectedIds];orders=orders.filter(o=>!ids.includes(o.id));
+  saveOrders();selectedIds.clear();updateBulkBar();render();closeM('bdm');
+  toast('info',`${ids.length} order${ids.length!==1?'s':''} deleted`,'');
+});
+
+document.getElementById('abb-restore-btn').addEventListener('click',()=>{
+  if(!archSelectedIds.size)return;
+  const ids=[...archSelectedIds];let count=0;
+  ids.forEach(id=>{const i=archived.findIndex(o=>o.id===id);if(i>=0){const o={...archived[i]};delete o.archivedOn;orders.push(o);archived.splice(i,1);count++;}});
+  saveOrders();saveArchived();archSelectedIds.clear();updateArchBulkBar();render();renderArchiveTable();
+  toast('success',`${count} order${count!==1?'s':''} restored`,'Moved back to Orders');
+});
+
+document.getElementById('abb-del-btn').addEventListener('click',()=>{
+  if(!archSelectedIds.size)return;
+  document.getElementById('abdm-count').textContent=archSelectedIds.size;openM('abdm');
+});
+document.getElementById('btn-abdm-ok').addEventListener('click',()=>{
+  const ids=[...archSelectedIds];archived=archived.filter(o=>!ids.includes(o.id));
+  saveArchived();archSelectedIds.clear();updateArchBulkBar();renderArchiveTable();closeM('abdm');
+  toast('info',`${ids.length} order${ids.length!==1?'s':''} permanently deleted`,'');
+});
+
+function renderTable(){
+  const fd=sortedFiltered(),tot=fd.length;
+  const maxPg=Math.max(1,Math.ceil(tot/pgSize));
+  if(curPage>maxPg)curPage=maxPg;
+  const s=(curPage-1)*pgSize,sl=fd.slice(s,s+pgSize);
+  document.getElementById('row-cnt').textContent=tot===orders.length?`${orders.length} order${orders.length!==1?'s':''}`:`${tot} of ${orders.length} orders`;
+  const tb=document.getElementById('tbl-body');
+  if(!sl.length){
+    tb.innerHTML=`<tr><td colspan="10"><div class="empty-st"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><rect x="2" y="3" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="17" x2="12" y2="21"/></svg><p>${q||fltS||fltDate?'No orders match your filters.':'No orders yet. Click <strong>Add Order</strong> to begin.'}</p></div></td></tr>`;
+  } else {
+    tb.innerHTML=sl.map(o=>{
+      const ip=o.status==='Problem Occurred';
+      const isSel=selectedIds.has(o.id);
+      return`<tr class="${ip?'rp-row':''} ${isSel?'selected':''}" data-id="${o.id}">
+        <td class="cb-cell"><input type="checkbox" ${isSel?'checked':''} onclick="toggleRow('${o.id}')"></td>
+        <td class="td-mtxn">${esc(o.mtxn)||'—'}</td>
+        <td class="td-sup">${esc(o.supplier)}</td>
+        <td style="font-size:13px;color:var(--text2)">${esc(o.buyer)||'—'}</td>
+        <td class="td-mtxn" style="color:var(--text2)">${esc(o.buyerRef)||'—'}</td>
+        <td>${badge(o.status)}</td>
+        <td class="td-rem ${ip?'prob':''}" title="${esc(o.remarks)}">${esc(o.remarks)||'—'}</td>
+        <td class="td-date">${fmtDate(o.orderDate)}</td>
+        <td class="td-date">${fmtDate(o.processedDate)||'—'}</td>
+        <td><div class="td-act">
+          <button class="btn btn-ghost" style="padding:5px" title="View" onclick="openView('${o.id}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg></button>
+          <button class="btn btn-ghost" style="padding:5px" title="Edit" onclick="openEdit('${o.id}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg></button>
+          <button class="btn btn-archive" style="padding:5px" title="Archive" onclick="openArch('${o.id}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg></button>
+          <button class="btn btn-ghost" style="padding:5px;color:var(--danger)" title="Delete" onclick="openDel('${o.id}')"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg></button>
+        </div></td></tr>`;
+    }).join('');
+  }
+  syncSelectAllCheckbox();
+  renderPag(tot,maxPg);
+}
+
+function renderPag(tot,maxPg){
+  const s=(curPage-1)*pgSize+1,e=Math.min(curPage*pgSize,tot);
+  document.getElementById('pg-info').textContent=tot===0?'No orders':`${s}–${e} of ${tot}`;
+  const c=document.getElementById('pg-ctrl');
+  let h=`<button class="pb-btn" ${curPage===1?'disabled':''} onclick="goP(${curPage-1})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>`;
+  let lo=Math.max(1,curPage-2),hi=Math.min(maxPg,lo+4);lo=Math.max(1,hi-4);
+  if(lo>1)h+=`<button class="pb-btn" onclick="goP(1)">1</button>`;
+  if(lo>2)h+=`<span class="pb-btn" style="cursor:default;border:none;color:var(--text3)">…</span>`;
+  for(let i=lo;i<=hi;i++)h+=`<button class="pb-btn ${i===curPage?'on':''}" onclick="goP(${i})">${i}</button>`;
+  if(hi<maxPg-1)h+=`<span class="pb-btn" style="cursor:default;border:none;color:var(--text3)">…</span>`;
+  if(hi<maxPg)h+=`<button class="pb-btn" onclick="goP(${maxPg})">${maxPg}</button>`;
+  h+=`<button class="pb-btn" ${curPage===maxPg?'disabled':''} onclick="goP(${curPage+1})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>`;
+  c.innerHTML=h;
+}
+function goP(p){const fd=sortedFiltered();curPage=Math.max(1,Math.min(p,Math.max(1,Math.ceil(fd.length/pgSize))));renderTable()}
+
+function filteredArchive(){
+  const lq=archQ.trim().toLowerCase();
+  return archived.filter(o=>!lq||(o.mtxn||'').toLowerCase().includes(lq)||(o.supplier||'').toLowerCase().includes(lq)||(o.buyer||'').toLowerCase().includes(lq)||(o.buyerRef||'').toLowerCase().includes(lq))
+    .sort((a,b)=>(b.archivedOn||'')>(a.archivedOn||'')?1:-1);
+}
+
+function renderArchiveTable(){
+  const fd=filteredArchive(),tot=fd.length;
+  const maxPg=Math.max(1,Math.ceil(tot/archPgSize));
+  if(archPage>maxPg)archPage=maxPg;
+  const s=(archPage-1)*archPgSize,sl=fd.slice(s,s+archPgSize);
+  document.getElementById('arch-count').textContent=archived.length;
+  document.getElementById('arch-row-cnt').textContent=tot===archived.length?`${archived.length} archived`:`${tot} of ${archived.length} archived`;
+  document.getElementById('nav-arch-cnt').textContent=archived.length;
+  const tb=document.getElementById('arch-tbl-body');
+  if(!sl.length){
+    tb.innerHTML=`<tr><td colspan="9"><div class="empty-st"><svg width="38" height="38" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2"><polyline points="21 8 21 21 3 21 3 8"/><rect x="1" y="3" width="22" height="5"/><line x1="10" y1="12" x2="14" y2="12"/></svg><p>${archQ?'No archived orders match your search.':'No archived orders.'}</p></div></td></tr>`;
+  } else {
+    tb.innerHTML=sl.map(o=>{
+      const isSel=archSelectedIds.has(o.id);
+      return`<tr class="archived-row ${isSel?'selected':''}" data-id="${o.id}">
+        <td class="cb-cell"><input type="checkbox" ${isSel?'checked':''} onclick="toggleArchRow('${o.id}')"></td>
+        <td class="td-mtxn">${esc(o.mtxn)||'—'}</td>
+        <td class="td-sup">${esc(o.supplier)}</td>
+        <td style="font-size:13px;color:var(--text2)">${esc(o.buyer)||'—'}</td>
+        <td>${badge(o.status)}</td>
+        <td class="td-rem" title="${esc(o.remarks)}">${esc(o.remarks)||'—'}</td>
+        <td class="td-date">${fmtDate(o.orderDate)}</td>
+        <td class="td-date">${fmtDate(o.archivedOn)}</td>
+        <td><div class="td-act">
+          <button class="btn btn-ghost" style="padding:5px;color:var(--success)" title="Restore" onclick="restoreOrder('${o.id}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="1 4 1 10 7 10"/><path d="M3.51 15a9 9 0 1 0 .49-3.5"/></svg>
+          </button>
+          <button class="btn btn-ghost" style="padding:5px;color:var(--danger)" title="Delete permanently" onclick="openPermDel('${o.id}')">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/></svg>
+          </button>
+        </div></td></tr>`;
+    }).join('');
+  }
+  syncArchSelectAllCheckbox();
+  renderArchPag(tot,maxPg);
+}
+
+function renderArchPag(tot,maxPg){
+  const s=(archPage-1)*archPgSize+1,e=Math.min(archPage*archPgSize,tot);
+  document.getElementById('arch-pg-info').textContent=tot===0?'No archived orders':`${s}–${e} of ${tot}`;
+  const c=document.getElementById('arch-pg-ctrl');
+  let h=`<button class="pb-btn" ${archPage===1?'disabled':''} onclick="goAP(${archPage-1})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="15 18 9 12 15 6"/></svg></button>`;
+  let lo=Math.max(1,archPage-2),hi=Math.min(maxPg,lo+4);lo=Math.max(1,hi-4);
+  if(lo>1)h+=`<button class="pb-btn" onclick="goAP(1)">1</button>`;
+  if(lo>2)h+=`<span class="pb-btn" style="cursor:default;border:none;color:var(--text3)">…</span>`;
+  for(let i=lo;i<=hi;i++)h+=`<button class="pb-btn ${i===archPage?'on':''}" onclick="goAP(${i})">${i}</button>`;
+  if(hi<maxPg-1)h+=`<span class="pb-btn" style="cursor:default;border:none;color:var(--text3)">…</span>`;
+  if(hi<maxPg)h+=`<button class="pb-btn" onclick="goAP(${maxPg})">${maxPg}</button>`;
+  h+=`<button class="pb-btn" ${archPage===maxPg?'disabled':''} onclick="goAP(${archPage+1})"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><polyline points="9 18 15 12 9 6"/></svg></button>`;
+  c.innerHTML=h;
+}
+function goAP(p){const fd=filteredArchive();archPage=Math.max(1,Math.min(p,Math.max(1,Math.ceil(fd.length/archPgSize))));renderArchiveTable();}
+
+function restoreOrder(id){
+  const i=archived.findIndex(o=>o.id===id);if(i<0)return;
+  const o={...archived[i]};delete o.archivedOn;
+  archived.splice(i,1);orders.push(o);
+  saveOrders();saveArchived();render();renderArchiveTable();
+  toast('success','Order restored',o.supplier+(o.mtxn?' · '+o.mtxn:''));
+}
+
+function openPermDel(id){
+  const o=archived.find(x=>x.id===id);
+  permDelId=id;
+  document.getElementById('pdm-name').textContent=o?(o.supplier+(o.mtxn?' · '+o.mtxn:'')):'this order';
+  openM('pdm');
+}
+function permDelete(id){
+  const o=archived.find(x=>x.id===id);
+  archived=archived.filter(x=>x.id!==id);saveArchived();renderArchiveTable();
+  toast('info','Permanently deleted',o?o.supplier:'');
+}
+
+function renderStats(){
+  const t=orders.length,d=orders.filter(o=>o.status==='Completed').length,
+    pr=orders.filter(o=>o.status==='Problem Occurred').length,pe=Math.max(0,t-d-pr);
+  const pct=n=>t>0?Math.round(n/t*100)+'%':'—';
+  document.getElementById('st-total').textContent=t;
+  document.getElementById('st-done').textContent=d;
+  document.getElementById('st-pend').textContent=pe;
+  document.getElementById('st-prob').textContent=pr;
+  document.getElementById('st-done-p').textContent=pct(d)+' of total';
+  document.getElementById('st-pend-p').textContent=pct(pe)+' of total';
+  document.getElementById('st-prob-p').textContent=pct(pr)+' of total';
+  document.getElementById('nav-cnt').textContent=t;
+  document.getElementById('nav-arch-cnt').textContent=archived.length;
+}
+
+function renderInsights(){
+  const t=orders.length,d=orders.filter(o=>o.status==='Completed').length,pr=orders.filter(o=>o.status==='Problem Occurred').length;
+  document.getElementById('ins-tot').textContent=t;
+  document.getElementById('ins-rate').textContent=t>0?Math.round(d/t*100)+'%':'0%';
+  document.getElementById('ins-prob').textContent=t>0?Math.round(pr/t*100)+'%':'0%';
+  const cnt={};Object.keys(SC).forEach(k=>cnt[k]=0);orders.forEach(o=>{if(cnt[o.status]!==undefined)cnt[o.status]++;});
+  const mx=Math.max(1,...Object.values(cnt));
+  const barsEl=document.getElementById('ins-bars');
+  barsEl.innerHTML=Object.entries(SC).map(([k,v])=>{const n=cnt[k]||0,p=Math.round(n/mx*100),col=getStatusColor(k);return`<div class="br-row"><div class="br-lbl">${v.lbl}</div><div class="br-track"><div class="br-fill" data-target="${p}" style="background:${col};width:0%">${n>0?`<span class="br-v">${n}</span>`:''}</div></div><div class="br-n">${n}</div></div>`;}).join('');
+  requestAnimationFrame(()=>{barsEl.querySelectorAll('.br-fill').forEach((el,i)=>{setTimeout(()=>{el.style.width=el.dataset.target+'%';},i*60);});});
+  const R=50,CX=65,CY=65,SW=18,circ=2*Math.PI*R;
+  const ents=Object.entries(SC).filter(([k])=>cnt[k]>0);let paths='',cum=0;
+  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const dtf=isDark?'#ececec':'#0f1117',dsf=isDark?'#777':'#9ba0b0';
+  if(!t){paths=`<circle cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${isDark?'#3a3a3a':'#e5e7eb'}" stroke-width="${SW}"/>`;}
+  else{ents.forEach(([k],idx)=>{const col=getStatusColor(k);const p=cnt[k]/t,r=-90+(cum*360);const da=circ*p;paths+=`<circle class="slice" cx="${CX}" cy="${CY}" r="${R}" fill="none" stroke="${col}" stroke-width="${SW}" stroke-dasharray="${da} ${circ-da}" style="transform-origin:${CX}px ${CY}px;transform:rotate(${r}deg);stroke-dashoffset:${circ};transition:stroke-dashoffset ${0.6+idx*0.1}s ${idx*0.08}s cubic-bezier(.34,1.2,.64,1)"/>`;cum+=p;});}
+  paths+=`<text x="${CX}" y="${CY-4}" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="18" font-weight="800" fill="${dtf}">${t}</text><text x="${CX}" y="${CY+12}" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="10" fill="${dsf}">orders</text>`;
+  document.getElementById('ins-donut').innerHTML=paths;
+  requestAnimationFrame(()=>{requestAnimationFrame(()=>{document.querySelectorAll('#ins-donut .slice').forEach(el=>{el.style.strokeDashoffset='0';});});});
+  document.getElementById('ins-leg').innerHTML=!t?`<p style="color:var(--text3);font-size:12px">No data.</p>`:ents.map(([k,v])=>{const n=cnt[k],p=Math.round(n/t*100),col=getStatusColor(k);return`<div class="li"><div class="ldot" style="background:${col}"></div><span class="llbl">${v.lbl}</span><span class="lval">${n}</span><span class="lpct">${p}%</span></div>`;}).join('');
+  const mo={};orders.forEach(o=>{if(!o.orderDate)return;const pts=String(o.orderDate).split('-');if(pts.length<2)return;const k=`${pts[0]}-${pts[1]}`;mo[k]=(mo[k]||0)+1;});
+  const moE=Object.entries(mo).sort((a,b)=>a[0]<b[0]?-1:1).slice(-12);
+  const mxMo=Math.max(1,...moE.map(e=>e[1]));
+  document.getElementById('ins-tl').innerHTML=moE.length===0?`<p style="color:var(--text3);font-size:13px">No data yet.</p>`:moE.map(([k,n])=>{const pts=k.split('-');const d=new Date(Number(pts[0]),Number(pts[1])-1,1);return`<div class="tl-row"><div class="tl-mo">${d.toLocaleDateString('en-PH',{year:'numeric',month:'short'})}</div><div class="tl-track"><div class="tl-fill" data-target="${Math.round(n/mxMo*100)}" style="width:0%"></div></div><div class="tl-n">${n}</div></div>`;}).join('');
+  requestAnimationFrame(()=>{document.querySelectorAll('.tl-fill').forEach((el,i)=>{setTimeout(()=>{el.style.width=el.dataset.target+'%';},i*50);});});
+  renderLineChart(moE);
+  const recent=[...orders].reverse().slice(0,10);
+  document.getElementById('ins-act').innerHTML=recent.length===0?`<p style="color:var(--text3);font-size:13px">No orders yet.</p>`:recent.map(o=>{const col=getStatusColor(o.status);return`<div class="act-item"><div class="act-dot" style="background:${col}22"><svg width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="${col}" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="2"/><line x1="3" y1="9" x2="21" y2="9"/></svg></div><div class="act-body"><div class="act-title">${esc(o.supplier)}${o.mtxn?' · '+esc(o.mtxn):''}${o.buyer?' · '+esc(o.buyer):''}</div><div class="act-sub">${badge(o.status)}</div></div><div class="act-date">${fmtDate(o.orderDate)}</div></div>`;}).join('');
+  requestAnimationFrame(()=>{document.querySelectorAll('.act-item').forEach((el,i)=>{setTimeout(()=>el.classList.add('visible'),i*60);});});
+}
+
+function renderLineChart(moE){
+  const svg=document.getElementById('line-svg');
+  const W=220,H=120,PAD={top:12,right:14,bottom:28,left:28};
+  const cW=W-PAD.left-PAD.right,cH=H-PAD.top-PAD.bottom;
+  const isDark=document.documentElement.getAttribute('data-theme')==='dark';
+  const lineCol=isDark?'#ececec':'#0f1117',gridCol=isDark?'#3a3a3a':'#e2e4ea',lblFill=isDark?'#777':'#9ba0b0';
+  if(moE.length<2){svg.innerHTML=`<text x="${W/2}" y="${H/2}" text-anchor="middle" font-family="DM Sans,sans-serif" font-size="11" fill="${lblFill}">Need 2+ months of data</text>`;return;}
+  const vals=moE.map(e=>e[1]);const maxV=Math.max(...vals)||1;const xStep=cW/(moE.length-1);
+  const pts=moE.map(([k,n],i)=>({x:PAD.left+i*xStep,y:PAD.top+cH-(n/maxV)*cH,n,k}));
+  let gridLines='';
+  for(let i=0;i<=4;i++){const y=PAD.top+(cH/4)*i;gridLines+=`<line x1="${PAD.left}" y1="${y}" x2="${W-PAD.right}" y2="${y}" stroke="${gridCol}" stroke-width="1" stroke-dasharray="3,3"/>`;gridLines+=`<text x="${PAD.left-4}" y="${y+3.5}" text-anchor="end" font-size="9" fill="${lblFill}" font-family="DM Sans,sans-serif">${Math.round(maxV*(1-i/4))}</text>`;}
+  let xLabels='';const step=Math.max(1,Math.ceil(moE.length/5));
+  pts.forEach(({x,k},i)=>{if(i%step===0||i===moE.length-1){const ps=k.split('-');const d=new Date(Number(ps[0]),Number(ps[1])-1,1);xLabels+=`<text x="${x}" y="${H-PAD.bottom+14}" text-anchor="middle" font-size="9" fill="${lblFill}" font-family="DM Sans,sans-serif">${d.toLocaleDateString('en-PH',{month:'short'})}</text>`;}});
+  const lineD=pts.map((p,i)=>`${i===0?'M':'L'}${p.x},${p.y}`).join(' ');
+  const areaD=`${lineD} L${pts[pts.length-1].x},${PAD.top+cH} L${pts[0].x},${PAD.top+cH} Z`;
+  const dots=pts.map(p=>`<circle cx="${p.x}" cy="${p.y}" r="3" fill="${lineCol}"><title>${p.n} orders</title></circle>`).join('');
+  svg.innerHTML=`${gridLines}${xLabels}<path d="${areaD}" fill="${lineCol}" opacity="${isDark?'0.12':'0.06'}"/><path id="main-line" d="${lineD}" fill="none" stroke="${lineCol}" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>${dots}`;
+  const lp=document.getElementById('main-line');const len=lp.getTotalLength?lp.getTotalLength():500;
+  lp.style.strokeDasharray=len;lp.style.strokeDashoffset=len;
+  requestAnimationFrame(()=>{requestAnimationFrame(()=>{lp.style.transition='stroke-dashoffset 1.2s ease';lp.style.strokeDashoffset='0';});});
+}
+
+function render(){renderTable();renderStats();renderRecentOrders();}
+
+// ── NAV ──
+function switchPage(pid){
+  document.querySelectorAll('.page').forEach(p=>p.classList.remove('active'));
+  document.querySelectorAll('.sb-item[data-page]').forEach(n=>n.classList.remove('active'));
+  document.getElementById('page-'+pid).classList.add('active');
+  document.querySelectorAll('[data-page="'+pid+'"]').forEach(n=>n.classList.add('active'));
+  if(pid==='insights')renderInsights();
+  if(pid==='archive')renderArchiveTable();
+}
+document.querySelectorAll('[data-page]').forEach(el=>el.addEventListener('click',()=>switchPage(el.dataset.page)));
+
+// ── MODALS ──
+function openM(id){document.getElementById(id).classList.add('open')}
+function closeM(id){document.getElementById(id).classList.remove('open')}
+document.querySelectorAll('[data-close]').forEach(b=>b.addEventListener('click',()=>closeM(b.dataset.close)));
+document.querySelectorAll('.moverlay').forEach(o=>o.addEventListener('click',e=>{if(e.target===o)closeM(o.id)}));
+document.addEventListener('keydown',e=>{if(e.key==='Escape')document.querySelectorAll('.moverlay.open').forEach(m=>closeM(m.id))});
+
+function openView(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;viewId=id;
+  const col=getStatusColor(o.status);
+  document.getElementById('vm-title').textContent=o.supplier||(o.mtxn||'Order Details');
+  document.getElementById('vm-sub').textContent=o.mtxn?`MTXN: ${o.mtxn}`:'Order details';
+  document.getElementById('vm-status-bar').style.background=col;
+  const rows=[
+    {lbl:'MTXN',val:o.mtxn||'—',cls:'mono'},
+    {lbl:'Supplier',val:o.supplier||'—'},
+    {lbl:'Buyer',val:o.buyer||'—'},
+    {lbl:'Buyer Reference',val:o.buyerRef||'—',cls:'mono'},
+    {lbl:'Status',val:badge(o.status),raw:true},
+    {lbl:'Remarks',val:o.remarks||'—',cls:'rem-full',pre:true},
+    {lbl:'Order Date',val:fmtDate(o.orderDate)||'—'},
+    {lbl:'Processed Date',val:fmtDate(o.processedDate)||'—'},
+    {lbl:'Record ID',val:o.id,cls:'mono'}
+  ];
+  document.getElementById('vm-grid').innerHTML=rows.map(r=>`<div class="vd-row"><div class="vd-lbl">${esc(r.lbl)}</div><div class="vd-val ${r.cls||''}">${r.raw?r.val:(r.pre?`<span style="white-space:pre-wrap">${esc(r.val)}</span>`:esc(r.val))}</div></div>`).join('');
+  openM('vm');
+}
+document.getElementById('vm-btn-edit').addEventListener('click',()=>{if(viewId){closeM('vm');openEdit(viewId);}});
+
+function clearForm(){
+  ['f-mtxn','f-sup','f-buyer','f-buyerref','f-rem'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-stat').value='';
+  document.getElementById('f-odate').value=isoToday();
+  document.getElementById('f-pdate').value='';
+  document.getElementById('f-mtxn-hint').textContent='';
+  ['f-sup','f-stat','f-mtxn'].forEach(id=>document.getElementById(id).classList.remove('has-err'));
+}
+
+document.getElementById('btn-add').addEventListener('click',()=>{
+  editId=null;
+  document.getElementById('om-title').textContent='Add Order';
+  document.getElementById('om-sub').textContent='Fill in the order details.';
+  document.getElementById('btn-save').textContent='Save Order';
+  clearForm();
+  openM('om');setTimeout(()=>document.getElementById('f-mtxn').focus(),120);
+});
+
+function openEdit(id){
+  const o=orders.find(x=>x.id===id);if(!o)return;editId=id;
+  document.getElementById('om-title').textContent='Edit Order';
+  document.getElementById('om-sub').textContent=o.mtxn?`Editing MTXN: ${o.mtxn}`:'Editing order';
+  document.getElementById('btn-save').textContent='Save Changes';
+  document.getElementById('f-mtxn').value=o.mtxn||'';
+  document.getElementById('f-sup').value=o.supplier||'';
+  document.getElementById('f-buyer').value=o.buyer||'';
+  document.getElementById('f-buyerref').value=o.buyerRef||'';
+  document.getElementById('f-stat').value=o.status||'';
+  document.getElementById('f-rem').value=o.remarks||'';
+  document.getElementById('f-odate').value=o.orderDate||'';
+  document.getElementById('f-pdate').value=o.processedDate||'';
+  document.getElementById('f-mtxn-hint').textContent='';
+  ['f-sup','f-stat','f-mtxn'].forEach(id=>document.getElementById(id).classList.remove('has-err'));
+  openM('om');
+}
+document.getElementById('f-stat').addEventListener('change',function(){
+  if(this.value==='Completed'){document.getElementById('f-pdate').value=isoToday();}
+  else if(!editId){document.getElementById('f-pdate').value='';}
+});
+
+document.getElementById('btn-save').addEventListener('click',()=>{
+  const mtxn=document.getElementById('f-mtxn').value.trim();
+  const sup=document.getElementById('f-sup').value.trim();
+  const buyer=document.getElementById('f-buyer').value.trim();
+  const buyerRef=document.getElementById('f-buyerref').value.trim();
+  const stat=document.getElementById('f-stat').value;
+  const rem=document.getElementById('f-rem').value.trim();
+  const odateRaw=document.getElementById('f-odate').value;
+  const pdateRaw=document.getElementById('f-pdate').value;
+  let ok=true;
+  ['f-sup','f-stat','f-mtxn'].forEach(id=>document.getElementById(id).classList.remove('has-err'));
+  document.getElementById('f-mtxn-hint').textContent='';
+
+  // Duplicate MTXN check
+  if(mtxn){
+    const dup=findDuplicateMtxn(mtxn,editId);
+    if(dup){
+      document.getElementById('f-mtxn').classList.add('has-err');
+      document.getElementById('f-mtxn-hint').textContent=`Already used by: ${dup.supplier}${dup.buyer?' · '+dup.buyer:''}`;
+      document.getElementById('f-mtxn-hint').style.color='var(--danger)';
+      ok=false;
+    }
+  }
+  if(!sup){document.getElementById('f-sup').classList.add('has-err');ok=false;}
+  if(!stat){document.getElementById('f-stat').classList.add('has-err');ok=false;}
+  if(!ok){toast('error','Cannot save','Please fix the highlighted fields.');return;}
+
+  let pdate=pdateRaw;if(stat==='Completed'&&!pdateRaw)pdate=isoToday();
+  if(editId){
+    const i=orders.findIndex(o=>o.id===editId);
+    if(i>=0)orders[i]={...orders[i],mtxn,supplier:sup,buyer,buyerRef,status:stat,remarks:rem,orderDate:odateRaw||orders[i].orderDate,processedDate:pdate};
+    toast('success','Order updated',sup+(mtxn?' · '+mtxn:''));
+  } else {
+    orders.push({id:uid(),mtxn,supplier:sup,buyer,buyerRef,status:stat,remarks:rem,orderDate:odateRaw||isoToday(),processedDate:pdate});
+    toast('success','Order added',sup+(mtxn?' · '+mtxn:''));curPage=1;
+  }
+  saveOrders();closeM('om');render();
+});
+
+function openDel(id){delId=id;openM('dm')}
+document.getElementById('btn-del-ok').addEventListener('click',()=>{
+  if(delId){const o=orders.find(x=>x.id===delId);orders=orders.filter(x=>x.id!==delId);toast('info','Order deleted',o?o.supplier:'');delId=null;}
+  saveOrders();closeM('dm');render();
+});
+
+function openArch(id){archId=id;openM('am');}
+document.getElementById('btn-arch-ok').addEventListener('click',()=>{
+  if(!archId)return;
+  const i=orders.findIndex(o=>o.id===archId);
+  if(i>=0){
+    const o={...orders[i],archivedOn:isoToday()};
+    archived.push(o);orders.splice(i,1);
+    saveOrders();saveArchived();render();
+    toast('archive','Order archived',o.supplier+(o.mtxn?' · '+o.mtxn:''));
+  }
+  archId=null;closeM('am');
+});
+
+document.getElementById('btn-pdm-ok').addEventListener('click',()=>{if(permDelId){permDelete(permDelId);permDelId=null;}closeM('pdm');});
+document.getElementById('btn-arch-clear-all').addEventListener('click',()=>openM('cam'));
+document.getElementById('btn-cam-ok').addEventListener('click',()=>{archived=[];saveArchived();renderArchiveTable();closeM('cam');toast('info','All archived orders deleted','');});
+
+document.getElementById('arch-srch').addEventListener('input',function(){archQ=this.value;archPage=1;archSelectedIds.clear();updateArchBulkBar();renderArchiveTable();});
+document.getElementById('arch-pg-sz').addEventListener('change',function(){archPgSize=parseInt(this.value);archPage=1;renderArchiveTable();});
+document.getElementById('srch').addEventListener('input',function(){q=this.value;curPage=1;renderTable()});
+document.getElementById('flt-status').addEventListener('change',function(){fltS=this.value;curPage=1;renderTable()});
+document.getElementById('pg-sz').addEventListener('change',function(){pgSize=parseInt(this.value);curPage=1;renderTable()});
+document.getElementById('flt-date').addEventListener('change',function(){fltDate=this.value;curPage=1;document.getElementById('btn-date-clear').style.display=fltDate?'flex':'none';renderTable();});
+document.getElementById('btn-date-clear').addEventListener('click',function(){fltDate='';document.getElementById('flt-date').value='';this.style.display='none';curPage=1;renderTable();});
+
+function doExport(){
+  if(!orders.length){toast('warning','Nothing to export','Add some orders first.');return;}
+  const sorted=[...orders].sort((a,b)=>{if((b.orderDate||'')<(a.orderDate||''))return-1;if((b.orderDate||'')>(a.orderDate||''))return 1;return(a.supplier||'').localeCompare(b.supplier||'');});
+  const summary=Object.keys(SC).map(s=>({Status:s,Count:orders.filter(o=>o.status===s).length,Percentage:orders.length>0?Math.round(orders.filter(o=>o.status===s).length/orders.length*100)+'%':'0%'})).filter(x=>x.Count>0);
+  const ordersData=sorted.map((o,i)=>({'#':i+1,'MTXN':o.mtxn||'','Supplier':o.supplier||'','Buyer':o.buyer||'','Buyer Reference':o.buyerRef||'','Status':o.status||'','Remarks':o.remarks||'','Order Date':o.orderDate?fmtDate(o.orderDate):'','Processed Date':o.processedDate?fmtDate(o.processedDate):'','Record ID':o.id}));
+  const archiveData=archived.map((o,i)=>({'#':i+1,'MTXN':o.mtxn||'','Supplier':o.supplier||'','Buyer':o.buyer||'','Buyer Reference':o.buyerRef||'','Status':o.status||'','Remarks':o.remarks||'','Order Date':o.orderDate?fmtDate(o.orderDate):'','Archived On':o.archivedOn?fmtDate(o.archivedOn):'','Record ID':o.id}));
+  const wb=XLSX.utils.book_new();
+  const ws1=XLSX.utils.json_to_sheet(ordersData);ws1['!cols']=[{wch:4},{wch:16},{wch:22},{wch:20},{wch:22},{wch:22},{wch:20},{wch:28},{wch:16},{wch:16},{wch:28}];XLSX.utils.book_append_sheet(wb,ws1,'Orders');
+  const ws2=XLSX.utils.json_to_sheet(summary);ws2['!cols']=[{wch:28},{wch:10},{wch:14}];XLSX.utils.book_append_sheet(wb,ws2,'Summary');
+  if(archiveData.length){const ws3=XLSX.utils.json_to_sheet(archiveData);ws3['!cols']=[{wch:4},{wch:16},{wch:22},{wch:20},{wch:22},{wch:22},{wch:20},{wch:28},{wch:16},{wch:28}];XLSX.utils.book_append_sheet(wb,ws3,'Archive');}
+  const dt=isoToday();XLSX.writeFile(wb,`orders_export_${dt}.xlsx`);toast('success','Export complete',`orders_export_${dt}.xlsx`);
+}
+document.getElementById('btn-exp').addEventListener('click',doExport);
+document.getElementById('nav-exp').addEventListener('click',doExport);
+
+document.getElementById('nav-imp').addEventListener('click',()=>document.getElementById('xlsx-imp').click());
+document.getElementById('xlsx-imp').addEventListener('change',function(){
+  const file=this.files[0];if(!file)return;
+  const r=new FileReader();
+  r.onload=e=>{
+    try{
+      const wb=XLSX.read(new Uint8Array(e.target.result),{type:'array'});
+      const sheetName=wb.SheetNames.includes('Orders')?'Orders':wb.SheetNames[0];
+      const rows=XLSX.utils.sheet_to_json(wb.Sheets[sheetName],{defval:''});
+      if(!rows.length){toast('error','No data found','Check your XLSX file.');return;}
+      const normalize=k=>k.toString().toLowerCase().trim().replace(/[^a-z0-9]/g,'');
+      const imp=[];
+      rows.forEach(row=>{
+        const norm={};Object.entries(row).forEach(([k,v])=>{norm[normalize(k)]=String(v).trim();});
+        const supplier=norm['supplier']||norm['sup']||'';if(!supplier)return;
+        imp.push({id:norm['recordid']||norm['id']||uid(),mtxn:norm['mtxn']||'',supplier,buyer:norm['buyer']||norm['buyername']||'',buyerRef:norm['buyerreference']||norm['buyerref']||norm['ref']||'',status:norm['status']||'Order Received',remarks:norm['remarks']||norm['notes']||'',orderDate:parseExcelDate(norm['orderdate']||norm['date']||''),processedDate:parseExcelDate(norm['processeddate']||'')});
+      });
+      if(!imp.length){toast('error','No valid rows','Make sure the file has a Supplier column.');return;}
+      if(confirm(`Import ${imp.length} order(s)? This replaces all current orders.`)){orders=imp;saveOrders();curPage=1;selectedIds.clear();updateBulkBar();render();toast('success',`Imported ${imp.length} orders`,file.name);}
+    }catch(err){toast('error','Import failed',err.message);}
+  };
+  r.readAsArrayBuffer(file);this.value='';
+});
+
+function parseExcelDate(v){
+  if(!v)return'';const num=parseFloat(v);
+  if(!isNaN(num)&&num>1000){const d=new Date((num-25569)*86400*1000);if(!isNaN(d.getTime()))return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;}
+  const d=new Date(v);if(!isNaN(d.getTime()))return`${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+  return v;
+}
+
+initTheme();initSidebar();loadOrders();loadArchived();updateSortHeaders();render();renderArchiveTable();
+</script>
+</body>
+</html>
